@@ -61,6 +61,7 @@
         <activity
             android:name=".ui.emulator.EmulatorActivity"
             android:theme="@style/EmulatorTheme"
+            android:screenOrientation="fullSensor"
             android:configChanges="keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|keyboard|uiMode"
             android:launchMode="singleTask"
             android:exported="true">
