@@ -11,7 +11,9 @@ import me.magnum.melonds.domain.model.layout.LayoutConfiguration
  */
 fun Activity.setLayoutOrientation(layoutOrientation: LayoutConfiguration.LayoutOrientation): Boolean {
     val desiredSystemOrientation = when(layoutOrientation) {
-        LayoutConfiguration.LayoutOrientation.FOLLOW_SYSTEM -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        // Follow the physical orientation of the device (sensor), regardless of the system's rotation lock. This prevents the
+        // emulator from always opening in landscape on tablets whose rotation lock is set to landscape.
+        LayoutConfiguration.LayoutOrientation.FOLLOW_SYSTEM -> ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
         LayoutConfiguration.LayoutOrientation.PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
         LayoutConfiguration.LayoutOrientation.LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
     }
