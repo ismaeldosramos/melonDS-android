@@ -180,22 +180,33 @@ class DefaultLayoutProvider(
         val spacing4dp = screenUnitsConverter.dpToPixels(4f).toInt()
 
         val screenComponents = if (singleScreenComponent == null) {
-            var topScreenWidth = (safeWidth * 0.66f).roundToInt()
-            var topScreenHeight = (topScreenWidth / consoleAspectRatio).toInt()
-            if (topScreenHeight > safeHeight) {
-                topScreenWidth = (safeHeight * consoleAspectRatio).toInt()
-                topScreenHeight = safeHeight
+            // On tablets (and other wide displays with enough vertical room) show both screens with the same size, side by side, leaving the space below them for the
+            // controls. On displays that are too short (most phones) fall back to the compact layout with a large top screen and a smaller bottom screen.
+            val equalScreenWidth = safeWidth / 2
+            val equalScreenHeight = (equalScreenWidth / consoleAspectRatio).toInt()
+            if (equalScreenHeight + largeButtonsSize <= safeHeight) {
+                arrayOf(
+                    PositionedLayoutComponent(Rect(safeLeft, safeTop, equalScreenWidth, equalScreenHeight), LayoutComponent.TOP_SCREEN),
+                    PositionedLayoutComponent(Rect(safeLeft + equalScreenWidth, safeTop, equalScreenWidth, equalScreenHeight), LayoutComponent.BOTTOM_SCREEN),
+                )
+            } else {
+                var topScreenWidth = (safeWidth * 0.66f).roundToInt()
+                var topScreenHeight = (topScreenWidth / consoleAspectRatio).toInt()
+                if (topScreenHeight > safeHeight) {
+                    topScreenWidth = (safeHeight * consoleAspectRatio).toInt()
+                    topScreenHeight = safeHeight
+                }
+
+                val topScreenView = Rect(safeLeft, safeTop, topScreenWidth, topScreenHeight)
+                val bottomScreenWidth = safeWidth - topScreenWidth
+                val bottomScreenHeight = (bottomScreenWidth / consoleAspectRatio).toInt()
+                val bottomScreenView = Rect(safeLeft + topScreenWidth, safeTop, bottomScreenWidth, bottomScreenHeight)
+
+                arrayOf(
+                    PositionedLayoutComponent(topScreenView, LayoutComponent.TOP_SCREEN),
+                    PositionedLayoutComponent(bottomScreenView, LayoutComponent.BOTTOM_SCREEN),
+                )
             }
-
-            val topScreenView = Rect(safeLeft, safeTop, topScreenWidth, topScreenHeight)
-            val bottomScreenWidth = safeWidth - topScreenWidth
-            val bottomScreenHeight = (bottomScreenWidth / consoleAspectRatio).toInt()
-            val bottomScreenView = Rect(safeLeft + topScreenWidth, safeTop, bottomScreenWidth, bottomScreenHeight)
-
-            arrayOf(
-                PositionedLayoutComponent(topScreenView, LayoutComponent.TOP_SCREEN),
-                PositionedLayoutComponent(bottomScreenView, LayoutComponent.BOTTOM_SCREEN),
-            )
         } else {
             val screenArea = centerScreenIn(safeWidth, safeHeight)
             val offsetScreen = Rect(screenArea.x + safeLeft, screenArea.y + safeTop, screenArea.width, screenArea.height)
