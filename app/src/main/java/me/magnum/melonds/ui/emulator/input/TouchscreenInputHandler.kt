@@ -7,8 +7,13 @@ import android.view.View
 import me.magnum.melonds.MelonEmulator.onScreenRelease
 import me.magnum.melonds.domain.model.Input
 import me.magnum.melonds.domain.model.Point
+import me.magnum.melonds.domain.model.SCREEN_HEIGHT
+import me.magnum.melonds.domain.model.SCREEN_WIDTH
 
-class TouchscreenInputHandler(inputListener: IInputListener) : BaseInputHandler(inputListener) {
+class TouchscreenInputHandler(
+    inputListener: IInputListener,
+    private val isScreenRotatedLeft: () -> Boolean = { false },
+) : BaseInputHandler(inputListener) {
     private val touchPoint: Point = Point()
 
     @SuppressLint("ClickableViewAccessibility")
@@ -45,6 +50,23 @@ class TouchscreenInputHandler(inputListener: IInputListener) : BaseInputHandler(
         }
         averageTouchX /= event.pointerCount
         averageTouchY /= event.pointerCount
+
+        if (isScreenRotatedLeft()) {
+            // The screen is displayed rotated 90 degrees to the left and fitted (centered, keeping its aspect ratio) inside the view. Undo that transformation
+            val contentWidth = SCREEN_HEIGHT.toFloat()
+            val contentHeight = SCREEN_WIDTH.toFloat()
+            val scale = minOf(viewWidth / contentWidth, viewHeight / contentHeight)
+            val fittedWidth = contentWidth * scale
+            val fittedHeight = contentHeight * scale
+            val offsetX = (viewWidth - fittedWidth) / 2f
+            val offsetY = (viewHeight - fittedHeight) / 2f
+            val u = ((averageTouchX - offsetX) / fittedWidth).coerceIn(0f, 1f)
+            val v = ((averageTouchY - offsetY) / fittedHeight).coerceIn(0f, 1f)
+
+            touchPoint.x = ((1f - v) * SCREEN_WIDTH).toInt().coerceIn(0, SCREEN_WIDTH - 1)
+            touchPoint.y = (u * SCREEN_HEIGHT).toInt().coerceIn(0, SCREEN_HEIGHT - 1)
+            return touchPoint
+        }
 
         touchPoint.x = (averageTouchX / viewWidth * 256).toInt().coerceIn(0, 255)
         touchPoint.y = (averageTouchY / viewHeight * 192).toInt().coerceIn(0, 191)

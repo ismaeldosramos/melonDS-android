@@ -117,6 +117,7 @@ class EmulatorActivity : AppCompatActivity() {
         const val KEY_URI = "uri"
         const val KEY_BOOT_FIRMWARE_CONSOLE = "boot_firmware_console"
         const val KEY_BOOT_FIRMWARE_ONLY = "boot_firmware_only"
+        private const val SCREEN_ROTATION_PREFERENCES = "screen_rotation"
 
         fun getRomEmulatorActivityIntent(context: Context, rom: Rom): Intent {
             return Intent(context, EmulatorActivity::class.java).apply {
@@ -193,6 +194,7 @@ class EmulatorActivity : AppCompatActivity() {
     private lateinit var frameRenderCoordinator: FrameRenderCoordinator
     private lateinit var choreographerFrameRenderer: ChoreographerFrameRenderer
     private lateinit var mainScreenRenderer: DSRenderer
+    private var screensRotatedLeft = false
     private lateinit var melonTouchHandler: MelonTouchHandler
     private lateinit var nativeInputListener: INativeInputListener
     private val frontendInputHandler = object : FrontendInputHandler() {
@@ -517,6 +519,15 @@ class EmulatorActivity : AppCompatActivity() {
                                 }
                             }
                         }
+                        EmulatorUiEvent.ToggleScreenRotation -> {
+                            val rom = (viewModel.emulatorState.value as? EmulatorState.RunningRom)?.rom
+                            val rotated = !screensRotatedLeft
+                            applyScreenRotation(rotated)
+                            if (rom != null) {
+                                getSharedPreferences(SCREEN_ROTATION_PREFERENCES, MODE_PRIVATE).edit().putBoolean(rom.uri.toString(), rotated).apply()
+                            }
+                            viewModel.resumeEmulator()
+                        }
                         EmulatorUiEvent.ShowAchievementList -> {
                             activeOverlays.addActiveOverlay(EmulatorOverlay.ACHIEVEMENTS_DIALOG)
                             showAchievementList.value = true
@@ -569,6 +580,10 @@ class EmulatorActivity : AppCompatActivity() {
                             backPressedCallback.isEnabled = true
                             if (it is EmulatorState.RunningRom) {
                                 startMotionManagerIfNeeded(it.rom)
+                                val savedRotation = getSharedPreferences(SCREEN_ROTATION_PREFERENCES, MODE_PRIVATE).getBoolean(it.rom.uri.toString(), false)
+                                applyScreenRotation(savedRotation)
+                            } else {
+                                applyScreenRotation(false)
                             }
                         }
                         is EmulatorState.RomLoadError -> {
@@ -814,6 +829,15 @@ class EmulatorActivity : AppCompatActivity() {
             binding.viewLayoutControls.destroyLayout()
             presentation?.layoutView?.destroyLayout()
         }
+    }
+
+    /**
+     * Rotates the content of the screens 90 degrees to the left. Useful for games that are meant to be played with the console held sideways (e.g. Hotel Dusk).
+     */
+    private fun applyScreenRotation(rotated: Boolean) {
+        screensRotatedLeft = rotated
+        mainScreenRenderer.setLeftRotationEnabled(rotated)
+        binding.viewLayoutControls.setScreensRotatedLeft(rotated)
     }
 
     private fun swapScreen() {

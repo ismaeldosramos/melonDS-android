@@ -11,6 +11,7 @@ import me.magnum.melonds.common.opengl.VideoFilterShaderProvider
 import me.magnum.melonds.domain.model.Rect
 import me.magnum.melonds.domain.model.RuntimeBackground
 import me.magnum.melonds.domain.model.SCREEN_HEIGHT
+import me.magnum.melonds.domain.model.SCREEN_WIDTH
 import me.magnum.melonds.domain.model.VideoFiltering
 import me.magnum.melonds.domain.model.layout.BackgroundMode
 import me.magnum.melonds.domain.model.render.PresentFrameWrapper
@@ -52,6 +53,8 @@ class DSRenderer(private val context: Context) : EmulatorRenderer {
     private var topOnTop: Boolean = false
     private var bottomOnTop: Boolean = false
 
+    private var rotateLeft = false
+
     private var width = 0f
     private var height = 0f
 
@@ -66,6 +69,12 @@ class DSRenderer(private val context: Context) : EmulatorRenderer {
     }
 
     override fun setLeftRotationEnabled(enabled: Boolean) {
+        synchronized(configurationLock) {
+            if (rotateLeft != enabled) {
+                rotateLeft = enabled
+                mustUpdateConfiguration = true
+            }
+        }
     }
 
     fun updateScreenAreas(
@@ -96,11 +105,11 @@ class DSRenderer(private val context: Context) : EmulatorRenderer {
         }
     }
 
-    private fun screenXToViewportX(x: Int): Float {
+    private fun screenXToViewportX(x: Float): Float {
         return (x / width) * 2f - 1f
     }
 
-    private fun screenYToViewportY(y: Int): Float {
+    private fun screenYToViewportY(y: Float): Float {
         return 1f - y / height * 2f
     }
 
@@ -204,20 +213,52 @@ class DSRenderer(private val context: Context) : EmulatorRenderer {
     }
 
     private fun buildScreenVertexData(rect: Rect, uvs: FloatArray, alpha: Float): FloatArray {
-        val left = screenXToViewportX(rect.x)
-        val right = screenXToViewportX(rect.x + rect.width)
-        val top = screenYToViewportY(rect.y)
-        val bottom = screenYToViewportY(rect.y + rect.height)
+        var rectX = rect.x.toFloat()
+        var rectY = rect.y.toFloat()
+        var rectWidth = rect.width.toFloat()
+        var rectHeight = rect.height.toFloat()
 
-        // TODO: Apply rotation, like in ExternalScreenRender. Apply to background as well. Rename this class to something more generic
+        // Texture coordinates of each corner of the screen, as given by the unrotated mapping
+        var uvBottomLeft = floatArrayOf(uvs[0], uvs[1])
+        var uvTopLeft = floatArrayOf(uvs[2], uvs[3])
+        var uvTopRight = floatArrayOf(uvs[4], uvs[5])
+        var uvBottomRight = floatArrayOf(uvs[10], uvs[11])
+
+        if (rotateLeft) {
+            // Rotate the content 90 degrees to the left (counter-clockwise). The rotated content is portrait, so fit it (centered) inside the screen rect
+            val contentWidth = SCREEN_HEIGHT.toFloat()
+            val contentHeight = SCREEN_WIDTH.toFloat()
+            val scale = minOf(rect.width / contentWidth, rect.height / contentHeight)
+            val fittedWidth = contentWidth * scale
+            val fittedHeight = contentHeight * scale
+            rectX += (rect.width - fittedWidth) / 2f
+            rectY += (rect.height - fittedHeight) / 2f
+            rectWidth = fittedWidth
+            rectHeight = fittedHeight
+
+            val dsBottomLeft = uvBottomLeft
+            val dsTopLeft = uvTopLeft
+            val dsTopRight = uvTopRight
+            val dsBottomRight = uvBottomRight
+            uvBottomLeft = dsTopLeft
+            uvTopLeft = dsTopRight
+            uvTopRight = dsBottomRight
+            uvBottomRight = dsBottomLeft
+        }
+
+        val left = screenXToViewportX(rectX)
+        val right = screenXToViewportX(rectX + rectWidth)
+        val top = screenYToViewportY(rectY)
+        val bottom = screenYToViewportY(rectY + rectHeight)
+
         return floatArrayOf(
-            // Position    UVs               Alpha
-            left, bottom,  uvs[0], uvs[1],   alpha,
-            left, top,     uvs[2], uvs[3],   alpha,
-            right, top,    uvs[4], uvs[5],   alpha,
-            left, bottom,  uvs[6], uvs[7],   alpha,
-            right, top,    uvs[8], uvs[9],   alpha,
-            right, bottom, uvs[10], uvs[11], alpha,
+            // Position    UVs                                      Alpha
+            left, bottom,  uvBottomLeft[0], uvBottomLeft[1],        alpha,
+            left, top,     uvTopLeft[0], uvTopLeft[1],              alpha,
+            right, top,    uvTopRight[0], uvTopRight[1],            alpha,
+            left, bottom,  uvBottomLeft[0], uvBottomLeft[1],        alpha,
+            right, top,    uvTopRight[0], uvTopRight[1],            alpha,
+            right, bottom, uvBottomRight[0], uvBottomRight[1],      alpha,
         )
     }
 

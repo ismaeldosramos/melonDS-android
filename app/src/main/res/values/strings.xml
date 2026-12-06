@@ -152,6 +152,7 @@
     <string name="pause">Pause</string>
     <string name="achievements">Achievements</string>
     <string name="reset">Reset</string>
+    <string name="rotate_screens" tools:ignore="MissingTranslation">Rotate screens (sideways games)</string>
     <string name="exit">Exit</string>
 
     <string name="settings">Settings</string>

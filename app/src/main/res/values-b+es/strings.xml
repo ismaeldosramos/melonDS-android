@@ -119,6 +119,7 @@
     <string name="pause">Pausar</string>
     <string name="achievements">Logros</string>
     <string name="reset">Reestablecer</string>
+    <string name="rotate_screens">Girar pantallas (juegos de lado)</string>
     <string name="exit">Salir</string>
 
     <string name="settings">Configuración</string>

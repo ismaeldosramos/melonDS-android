@@ -33,6 +33,7 @@ class RuntimeLayoutView(context: Context, attrs: AttributeSet? = null) : LayoutV
     private var systemInputHandler: IInputListener? = null
     private var isSoftInputVisible = true
     private var areScreensSwapped = false
+    private var areScreensRotatedLeft = false
     private var connectedControllersState: ConnectedControllersState = ConnectedControllersState.NoControllers
 
     fun setFrontendInputHandler(frontendInputHandler: FrontendInputHandler) {
@@ -59,6 +60,10 @@ class RuntimeLayoutView(context: Context, attrs: AttributeSet? = null) : LayoutV
     fun swapScreens() {
         areScreensSwapped = !areScreensSwapped
         updateScreenInputs()
+    }
+
+    fun setScreensRotatedLeft(rotated: Boolean) {
+        areScreensRotatedLeft = rotated
     }
 
     fun areScreensSwapped(): Boolean {
@@ -128,7 +133,7 @@ class RuntimeLayoutView(context: Context, attrs: AttributeSet? = null) : LayoutV
             LayoutComponent.BOTTOM_SCREEN to LayoutComponent.TOP_SCREEN
         }
         systemInputHandler?.let {
-            getLayoutComponentView(touchScreenComponent)?.view?.setOnTouchListener(TouchscreenInputHandler(it))
+            getLayoutComponentView(touchScreenComponent)?.view?.setOnTouchListener(TouchscreenInputHandler(it) { areScreensRotatedLeft })
         }
         getLayoutComponentView(nonTouchScreenComponent)?.view?.setOnTouchListener(null)
     }
