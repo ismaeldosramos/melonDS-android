@@ -1,0 +1,52 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: zulu
+          cache: gradle
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Prepare signing key
+        env:
+          MELONDS_KEYSTORE: ${{ secrets.MELONDS_KEYSTORE }}
+          MELONDS_KEYSTORE_PASSWORD: ${{ secrets.MELONDS_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$MELONDS_KEYSTORE" ] && [ -n "$MELONDS_KEYSTORE_PASSWORD" ]; then
+            echo "$MELONDS_KEYSTORE" | base64 -d > "$RUNNER_TEMP/keystore.jks"
+            PASS="$MELONDS_KEYSTORE_PASSWORD"
+          else
+            # No secrets configured: create a throwaway key (a new one on every run)
+            PASS="melonds-temp-pass"
+            keytool -genkeypair -keystore "$RUNNER_TEMP/keystore.jks" -alias melonds \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$PASS" -keypass "$PASS" -dname "CN=melonDS"
+          fi
+          echo "MELONDS_KEYSTORE=$RUNNER_TEMP/keystore.jks" >> local.properties
+          echo "MELONDS_KEYSTORE_PASSWORD=$PASS" >> local.properties
+          echo "MELONDS_KEY_ALIAS=melonds" >> local.properties
+          echo "MELONDS_KEY_PASSWORD=$PASS" >> local.properties
+
+      - name: Build APK
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :app:assembleGitHubNightlyRelease
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: melonDS-android-apk
+          path: app/build/outputs/apk/gitHubNightly/release/*.apk
